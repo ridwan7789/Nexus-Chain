@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Leaf, Shield, Coins, Globe, Zap, TreePine } from "lucide-react";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { GlassCard } from "@/components/common/GlassCard";
+import heroBackground from "@/assets/background-hero.jpeg";
 
 const features = [
   {
@@ -75,14 +76,24 @@ export const AboutSection = () => {
           transition={{ duration: 0.8, delay: 0.4 }}
           className="mt-20"
         >
-          <GlassCard className="p-8 md:p-12" glow>
-            <div className="grid md:grid-cols-2 gap-8 items-center">
+          <GlassCard
+            className="p-8 md:p-12 relative overflow-hidden"
+            glow
+            style={{
+              backgroundImage: `url(${heroBackground})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              backgroundBlendMode: 'overlay'
+            }}
+          >
+            <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/40 to-background" />
+            <div className="grid md:grid-cols-2 gap-8 items-center relative z-10">
               <div className="space-y-6">
                 <h3 className="font-display font-bold text-2xl md:text-3xl">
                   The <span className="gradient-text">Nexus Ecosystem</span>
                 </h3>
                 <p className="text-muted-foreground leading-relaxed">
-                  Our integrated ecosystem connects NFT holders, token stakers, and real-world 
+                  Our integrated ecosystem connects NFT holders, token stakers, and real-world
                   environmental projects into a single, transparent blockchain network.
                 </p>
                 <ul className="space-y-3">
@@ -106,49 +117,8 @@ export const AboutSection = () => {
                   ))}
                 </ul>
               </div>
-              <div className="relative flex items-center justify-center">
-                <div className="relative w-64 h-64">
-                  {/* Central Hub */}
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 rounded-full bg-primary/20 flex items-center justify-center glow-green animate-pulse-glow">
-                    <span className="font-display font-bold text-primary text-lg">NXP</span>
-                  </div>
-                  {/* Orbit Elements */}
-                  {["NFT", "RWA", "CO₂", "DAO"].map((label, i) => (
-                    <motion.div
-                      key={label}
-                      className="absolute w-12 h-12 rounded-full glass-panel flex items-center justify-center"
-                      style={{
-                        top: `${50 + 40 * Math.sin((i * Math.PI * 2) / 4 - Math.PI / 4)}%`,
-                        left: `${50 + 40 * Math.cos((i * Math.PI * 2) / 4 - Math.PI / 4)}%`,
-                        transform: "translate(-50%, -50%)",
-                      }}
-                      animate={{
-                        scale: [1, 1.1, 1],
-                      }}
-                      transition={{
-                        duration: 2,
-                        delay: i * 0.3,
-                        repeat: Infinity,
-                      }}
-                    >
-                      <span className="text-xs font-display font-semibold text-primary">
-                        {label}
-                      </span>
-                    </motion.div>
-                  ))}
-                  {/* Connecting Lines */}
-                  <svg className="absolute inset-0 w-full h-full animate-spin-slow" style={{ animationDuration: "30s" }}>
-                    <circle
-                      cx="50%"
-                      cy="50%"
-                      r="80"
-                      fill="none"
-                      stroke="hsl(120, 100%, 50%, 0.2)"
-                      strokeWidth="1"
-                      strokeDasharray="10 5"
-                    />
-                  </svg>
-                </div>
+              <div className="flex items-center justify-center">
+                <div className="w-64 h-48 rounded-xl"></div>
               </div>
             </div>
           </GlassCard>

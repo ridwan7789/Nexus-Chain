@@ -15,11 +15,14 @@ export const CONTRACTS = {
   STAKING: "0x2e200Df03d7Ba49f14F116A805A9Ab442c834a01" as `0x${string}`,
 } as const;
 
-// NFT Price Configuration (USD peg)
-export const NFT_PRICES_USD = {
-  TREE: 10,
-  DIAMOND: 100,
-  CARBON: 1000,
+// USDT BEP-20 Token Address
+export const USDT_ADDRESS = "0x55d398326f99059fF775485246999027B3197955" as `0x${string}`;
+
+// NFT Price Configuration (USDT payment)
+export const NFT_PRICES_USDT = {
+  TREE: 10n * 10n**18n,      // 10 USDT
+  DIAMOND: 100n * 10n**18n, // 100 USDT
+  CARBON: 1000n * 10n**18n, // 1000 USDT
 } as const;
 
 // NXP Token Price (USD)
@@ -40,7 +43,7 @@ export const wagmiConfig = createConfig({
     walletConnect({ projectId }),
   ],
   transports: {
-    [bsc.id]: http("https://bsc-dataseed1.binance.org"),
+    [bsc.id]: http("https://rpc.ankr.com/bsc/141a7336262adae88955ab5a52468a9cc00494c6336b7257835706765169848e"),
   },
 });
 

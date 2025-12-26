@@ -12,6 +12,7 @@ interface NFTCardProps {
   onBuy?: () => void;
   floating?: boolean;
   disabled?: boolean;
+  type?: "TREE" | "DIAMOND" | "CARBON";
 }
 
 export const NFTCard = ({
@@ -24,6 +25,7 @@ export const NFTCard = ({
   onBuy,
   floating = true,
   disabled = false,
+  type,
 }: NFTCardProps) => {
   return (
     <motion.div
@@ -104,7 +106,10 @@ export const NFTCard = ({
             ) : (
               <Sparkles className="w-4 h-4" />
             )}
-            {disabled ? "Processing..." : "Buy NFT"}
+            {disabled ? "Processing..." :
+              type === "TREE" ? "Buy Tree" :
+              type === "DIAMOND" ? "Buy Diamond" :
+              type === "CARBON" ? "Buy Carbon" : "Buy NFT"}
           </Button>
         )}
       </div>

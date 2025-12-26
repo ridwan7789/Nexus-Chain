@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +9,7 @@ interface GlassCardProps {
   glow?: boolean;
   animate?: boolean;
   delay?: number;
+  style?: CSSProperties;
 }
 
 export const GlassCard = ({
@@ -18,6 +19,7 @@ export const GlassCard = ({
   glow = false,
   animate = true,
   delay = 0,
+  style,
 }: GlassCardProps) => {
   const baseClasses = cn(
     "glass-panel rounded-2xl p-6",
@@ -35,11 +37,12 @@ export const GlassCard = ({
         transition={{ duration: 0.6, delay, ease: "easeOut" }}
         whileHover={hover ? { y: -5, scale: 1.01 } : undefined}
         className={baseClasses}
+        style={style}
       >
         {children}
       </motion.div>
     );
   }
 
-  return <div className={baseClasses}>{children}</div>;
+  return <div className={baseClasses} style={style}>{children}</div>;
 };

@@ -1,4 +1,4 @@
-import { useReadContract, useReadContracts, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
+import { useReadContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { CONTRACTS, NXP_PRICE_USD } from "@/lib/web3/config";
 import { STAKING_ABI, NFT_MINER_ABI } from "@/lib/web3/abis";
 import { useWallet } from "./useWallet";
@@ -14,6 +14,7 @@ const UNSTAKE_LOCK = 3 * 365 * 24 * 60 * 60;
 export const useStaking = () => {
   const { address, isConnected, ensureCorrectChain } = useWallet();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [pendingFunction, setPendingFunction] = useState<string | null>(null);
 
   const { writeContract, data: hash, isPending, error, reset } = useWriteContract();
 
@@ -22,7 +23,7 @@ export const useStaking = () => {
   });
 
   // Get staked NFTs for user
-  const { data: stakedNFTs, refetch: refetchStakedNFTs } = useReadContract({
+  const { data: stakedNFTs, refetch: refetchStakedNFTs, isLoading: isStakedNFTsLoading } = useReadContract({
     address: CONTRACTS.STAKING,
     abi: STAKING_ABI,
     functionName: "getStakedNFTs",
@@ -37,10 +38,20 @@ export const useStaking = () => {
     if (isSuccess && pendingAction) {
       toast.success(`${pendingAction} successful!`);
       setPendingAction(null);
-      refetchStakedNFTs();
+
+      // Only refetch staked NFTs if the transaction was for staking/unstaking (not approval)
+      if (pendingFunction !== 'approve') {
+        refetchStakedNFTs();
+      }
+
       reset();
     }
-  }, [isSuccess, pendingAction, refetchStakedNFTs, reset]);
+  }, [isSuccess, pendingAction, pendingFunction, refetchStakedNFTs, reset]);
+
+  // Expose refetch function to allow parent components to refresh data after stake/unstake
+  const refetchAllStakingData = useCallback(() => {
+    refetchStakedNFTs();
+  }, [refetchStakedNFTs]);
 
   // Handle error
   useEffect(() => {
@@ -48,9 +59,42 @@ export const useStaking = () => {
       console.error("Staking error:", error);
       toast.error(error.message?.split("\n")[0] || "Transaction failed");
       setPendingAction(null);
+      setPendingFunction(null);
       reset();
     }
   }, [error, reset]);
+
+  const approveAndStakeNFT = useCallback(
+    async (tokenId: bigint) => {
+      if (!isConnected) {
+        toast.error("Please connect your wallet first");
+        return;
+      }
+
+      const isCorrect = await ensureCorrectChain();
+      if (!isCorrect) return;
+
+      setPendingAction("Approve NFT");
+      setPendingFunction("approve");
+
+      try {
+        // First approve the staking contract to transfer this specific NFT
+        writeContract({
+          address: CONTRACTS.NFT_MINER,
+          abi: NFT_MINER_ABI,
+          functionName: "approve",
+          args: [CONTRACTS.STAKING, tokenId],
+        });
+        toast.info("Approving NFT for staking...");
+      } catch (err) {
+        console.error("Approve NFT error:", err);
+        toast.error("Failed to approve NFT. Please try again.");
+        setPendingAction(null);
+        setPendingFunction(null);
+      }
+    },
+    [isConnected, ensureCorrectChain, writeContract]
+  );
 
   const stakeNFT = useCallback(
     async (tokenId: bigint) => {
@@ -63,18 +107,21 @@ export const useStaking = () => {
       if (!isCorrect) return;
 
       setPendingAction("Stake NFT");
+      setPendingFunction("stake");
 
       try {
         writeContract({
           address: CONTRACTS.STAKING,
           abi: STAKING_ABI,
-          functionName: "stakeNFT",
+          functionName: "stake",
           args: [tokenId],
         });
         toast.info("Staking NFT...");
       } catch (err) {
         console.error("Stake NFT error:", err);
+        toast.error("Failed to stake NFT. Please try again.");
         setPendingAction(null);
+        setPendingFunction(null);
       }
     },
     [isConnected, ensureCorrectChain, writeContract]
@@ -91,24 +138,26 @@ export const useStaking = () => {
       if (!isCorrect) return;
 
       setPendingAction("Unstake NFT");
+      setPendingFunction("unstake");
 
       try {
         writeContract({
           address: CONTRACTS.STAKING,
           abi: STAKING_ABI,
-          functionName: "unstakeNFT",
+          functionName: "unstake",
           args: [tokenId],
         });
         toast.info("Unstaking NFT...");
       } catch (err) {
         console.error("Unstake NFT error:", err);
         setPendingAction(null);
+        setPendingFunction(null);
       }
     },
     [isConnected, ensureCorrectChain, writeContract]
   );
 
-  const claimReward = useCallback(
+  const claimStakingReward = useCallback(
     async (tokenId: bigint) => {
       if (!isConnected) {
         toast.error("Please connect your wallet first");
@@ -118,19 +167,21 @@ export const useStaking = () => {
       const isCorrect = await ensureCorrectChain();
       if (!isCorrect) return;
 
-      setPendingAction("Claim Reward");
+      setPendingAction("Claim Staking Reward");
+      setPendingFunction("claim");
 
       try {
         writeContract({
           address: CONTRACTS.STAKING,
           abi: STAKING_ABI,
-          functionName: "claimReward",
+          functionName: "claim",
           args: [tokenId],
         });
-        toast.info("Claiming reward...");
+        toast.info("Claiming staking reward...");
       } catch (err) {
-        console.error("Claim reward error:", err);
+        console.error("Claim staking reward error:", err);
         setPendingAction(null);
+        setPendingFunction(null);
       }
     },
     [isConnected, ensureCorrectChain, writeContract]
@@ -138,20 +189,71 @@ export const useStaking = () => {
 
   // Helper to get staking info for a specific token
   const useStakingInfo = (tokenId: bigint | undefined) => {
-    const { data } = useReadContract({
+    // Get staking info for a specific token
+    const { data: stakeInfo } = useReadContract({
       address: CONTRACTS.STAKING,
       abi: STAKING_ABI,
-      functionName: "getStakingInfo",
+      functionName: "stakes",
       args: tokenId !== undefined ? [tokenId] : undefined,
       query: {
         enabled: tokenId !== undefined,
       },
     });
 
-    if (!data) return null;
+    // Get pending reward for a specific token
+    const { data: pendingRewardData } = useReadContract({
+      address: CONTRACTS.STAKING,
+      abi: STAKING_ABI,
+      functionName: "pendingReward",
+      args: tokenId !== undefined ? [tokenId] : undefined,
+      query: {
+        enabled: tokenId !== undefined,
+      },
+    });
 
-    const stakedAt = Number(data.stakedAt);
-    const lastClaimAt = Number(data.lastClaimAt);
+    // Get monthly reward for a specific token
+    const { data: monthlyRewardData } = useReadContract({
+      address: CONTRACTS.STAKING,
+      abi: STAKING_ABI,
+      functionName: "monthlyReward",
+      args: tokenId !== undefined ? [tokenId] : undefined,
+      query: {
+        enabled: tokenId !== undefined,
+      },
+    });
+
+    // Check if token is actually staked (owner is not address(0))
+    const { data: tokenOwner } = useReadContract({
+      address: CONTRACTS.NFT_MINER,
+      abi: NFT_MINER_ABI,
+      functionName: "ownerOf",
+      args: tokenId !== undefined ? [tokenId] : undefined,
+      query: {
+        enabled: tokenId !== undefined,
+      },
+    });
+
+    if (!stakeInfo) {
+      // If there's no stake info, check if the token is staked by checking its owner
+      const isStaked = tokenOwner === CONTRACTS.STAKING;
+      return {
+        isStaked,
+        stakedAt: null,
+        lastClaimAt: null,
+        pendingReward: "0",
+        pendingRewardUSD: "0.00",
+        monthlyReward: "0",
+        monthlyRewardUSD: "0.00",
+        totalClaimed: "0",
+        nextClaimDate: null,
+        unstakeDate: null,
+        canClaim: false,
+        canUnstake: false,
+      };
+    }
+
+    const stakedAt = Number(stakeInfo.startTime);
+    const lastClaimAt = Number(stakeInfo.lastClaim);
     const now = Math.floor(Date.now() / 1000);
 
     const nextClaimTime = lastClaimAt + CLAIM_COOLDOWN;
@@ -161,11 +263,14 @@ export const useStaking = () => {
     const canUnstake = now >= unstakeTime;
 
     return {
+      isStaked: true,
       stakedAt: new Date(stakedAt * 1000),
       lastClaimAt: new Date(lastClaimAt * 1000),
-      pendingReward: formatUnits(data.pendingReward, 18),
-      pendingRewardUSD: (Number(formatUnits(data.pendingReward, 18)) * NXP_PRICE_USD).toFixed(2),
-      totalClaimed: formatUnits(data.totalClaimed, 18),
+      pendingReward: pendingRewardData ? formatUnits(pendingRewardData, 18) : "0",
+      pendingRewardUSD: pendingRewardData ? (Number(formatUnits(pendingRewardData, 18)) * NXP_PRICE_USD).toFixed(2) : "0.00",
+      monthlyReward: monthlyRewardData ? formatUnits(monthlyRewardData, 18) : "0",
+      monthlyRewardUSD: monthlyRewardData ? (Number(formatUnits(monthlyRewardData, 18)) * NXP_PRICE_USD).toFixed(2) : "0.00",
+      totalClaimed: "0", // This field may not be available in this contract
       nextClaimDate: new Date(nextClaimTime * 1000),
       unstakeDate: new Date(unstakeTime * 1000),
       canClaim,
@@ -176,10 +281,13 @@ export const useStaking = () => {
   return {
     stakedNFTs: stakedNFTs || [],
     stakeNFT,
+    approveAndStakeNFT,
     unstakeNFT,
-    claimReward,
+    claimStakingReward,
     useStakingInfo,
     isPending: isPending || isConfirming,
+    isStakedNFTsLoading,
     refetchStakedNFTs,
+    refetchAllStakingData,
   };
 };
